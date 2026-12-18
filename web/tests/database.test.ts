@@ -12,9 +12,10 @@ test('database enforces family isolation, one-time pairing and idempotent snapsh
       grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to authenticated;`);
     await db.exec(await readFile(new URL('../supabase/migrations/001_familytime.sql',import.meta.url),'utf8'));
     await db.query('insert into auth.users values ($1),($2)',[owner,other]);
-    await db.query("insert into pairing_codes(owner_id,code_hash,expires_at) values($1,$2,now()+interval '10 minutes'),($1,$3,now()-interval '1 minute')",[owner,'a'.repeat(64),'e'.repeat(64)]);
+    await db.query("insert into pairing_codes(owner_id,code_hash,expires_at) values($1,$2,now()-interval '1 minute')",[owner,'e'.repeat(64)]);
     await db.exec('set role service_role');
     await assert.rejects(db.query('select claim_family_device($1,$2,$3,$4)',['e'.repeat(64),device,'b'.repeat(64),'PC']),/invalid_code/);
+    await db.query("select issue_family_code($1,$2,now()+interval '10 minutes')",[owner,'a'.repeat(64)]);
     await db.query('select claim_family_device($1,$2,$3,$4)',['a'.repeat(64),device,'b'.repeat(64),'PC']);
     await db.query('select claim_family_device($1,$2,$3,$4)',['a'.repeat(64),device,'b'.repeat(64),'PC']);
     await assert.rejects(db.query('select claim_family_device($1,$2,$3,$4)',['a'.repeat(64),other,'c'.repeat(64),'PC']),/used_code/);

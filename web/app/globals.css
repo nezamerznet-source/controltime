@@ -8,3 +8,28 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 /* Keep the primary number on one line on narrow phones. */
 @media(max-width:760px){.today-card{position:relative;display:block;padding:25px}.today-card>div:first-child{width:100%}.today-card .card-kicker{max-width:calc(100% - 65px)}.today-card .time-ring{position:absolute;right:23px;top:23px;width:52px;height:52px}.today-card .time-ring:before{inset:5px}.today-card .time-ring svg{width:23px}.today-card .time-ring small{display:none}.big-time{font-size:clamp(27px,9vw,38px);white-space:nowrap;margin-top:27px}.today-card p{max-width:none}.today-foot{max-width:none;margin-top:21px}.category-card strong{font-size:21px;white-space:nowrap}.section-heading p,.usage-body small,.category-card small,.today-card p,.budget-card p,.legend span{color:#7c899e}.chart-summary>span:last-child{max-width:120px}.page-title>.status{flex-shrink:0}}
+
+.backup p{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.backup code{display:block;user-select:all;overflow-wrap:anywhere;font-size:17px;line-height:1.7;background:#eff4ff;padding:18px;border-radius:12px;margin:20px 0}
+.backup .wide{margin:7px 0}
+.auth-card input{font-size:16px}
+.auth-card label,.auth-card .auth-note,.auth-card .muted,.segmented button,.bar-column small,.history-facts,.history-facts strong{color:#56667f}
+.segmented button.selected{color:#305ace;font-weight:600}
+.usage-filter{margin:0 20px 14px;width:fit-content}
+.chart-plot:has(.bar-column:nth-child(20)){gap:clamp(2px,.55vw,9px)}
+.period-facts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:20px;padding:20px clamp(16px,2vw,27px);border-top:1px solid #e8edf6;gap:14px}
+.period-facts span{display:block;color:#596b87;font-size:12px;margin-bottom:6px}
+.period-facts strong{font-size:18px;font-weight:550}
+.chart-card .section-heading{flex-wrap:wrap;gap:14px}
+@media(max-width:720px){
+  .period-facts{grid-template-columns:repeat(2,1fr)}
+  .chart-plot:has(.bar-column:nth-child(20)){gap:2px}
+  .chart-card .segmented{width:100%}
+  .chart-card .segmented button{flex:1}
+  .segmented button{font-size:12px;padding:9px}
+  .auth-card .auth-note{font-size:12px}
+  .usage-filter{margin-left:12px}
+}
+
+@media(min-width:721px){.category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(180px,23%)),1fr))}}
+.connection-note,.chart-summary span,.legend,.today-card p,.usage-body small,.status.offline,.session small,.card-kicker,.category-card small,.auth-story p,.float-badge,.muted{color:#5d708c}

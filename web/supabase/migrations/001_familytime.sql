@@ -21,6 +21,17 @@ create table public.pairing_codes (
   consumed_at timestamptz,
   claimed_device uuid references public.devices(id) on delete set null
 );
+create index pairing_codes_owner on public.pairing_codes(owner_id);
+create index pairing_codes_device on public.pairing_codes(claimed_device);
+create unique index pairing_one_pending on public.pairing_codes(owner_id) where consumed_at is null;
+create table public.family_recovery (
+  owner_id uuid primary key references auth.users(id) on delete cascade,
+  login_hash text not null unique,
+  code_hash text not null check (code_hash ~ '^[0-9a-f]{64}$')
+);
+alter table public.family_recovery enable row level security;
+revoke all on public.family_recovery from public, anon, authenticated;
+grant select,insert,update,delete on public.family_recovery to service_role;
 create table public.daily_snapshots (
   device_id uuid not null references public.devices(id) on delete cascade,
   day date not null,
@@ -39,7 +50,7 @@ alter table public.device_secrets enable row level security;
 alter table public.pairing_codes enable row level security;
 alter table public.daily_snapshots enable row level security;
 alter table public.request_limits enable row level security;
-revoke all on public.devices, public.device_secrets, public.pairing_codes, public.daily_snapshots, public.request_limits from anon, authenticated;
+revoke all on public.devices, public.device_secrets, public.pairing_codes, public.daily_snapshots, public.request_limits from public, anon, authenticated;
 grant select on public.devices, public.daily_snapshots to authenticated;
 grant all on public.devices, public.device_secrets, public.pairing_codes, public.daily_snapshots, public.request_limits to service_role;
 create policy own_devices on public.devices for select to authenticated using (owner_id = (select auth.uid()));
@@ -48,7 +59,7 @@ create policy own_days on public.daily_snapshots for select to authenticated usi
 );
 
 create function public.consume_request_limit(p_key text, p_limit integer, p_seconds integer)
-returns boolean language plpgsql security definer set search_path = '' as $$
+returns boolean language plpgsql security invoker set search_path = '' as $$
 declare current_hits integer;
 begin
   insert into public.request_limits as r(key, window_start, hits) values(p_key, now(), 1)
@@ -60,7 +71,7 @@ begin
 end $$;
 
 create function public.claim_family_device(p_code_hash text, p_device_id uuid, p_token_hash text, p_name text)
-returns uuid language plpgsql security definer set search_path = '' as $$
+returns uuid language plpgsql security invoker set search_path = '' as $$
 declare pairing public.pairing_codes%rowtype;
 begin
   select * into pairing from public.pairing_codes where code_hash=p_code_hash for update;
@@ -83,7 +94,7 @@ begin
 end $$;
 
 create function public.sync_family_device(p_token_hash text, p_metadata jsonb, p_days jsonb)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare device public.devices%rowtype; item jsonb; accepted jsonb := '[]'::jsonb;
 begin
   select d.* into device from public.devices d join public.device_secrets s on s.device_id=d.id
@@ -112,3 +123,17 @@ revoke all on function public.sync_family_device(text,jsonb,jsonb) from public, 
 grant execute on function public.consume_request_limit(text,integer,integer) to service_role;
 grant execute on function public.claim_family_device(text,uuid,text,text) to service_role;
 grant execute on function public.sync_family_device(text,jsonb,jsonb) to service_role;
+
+create function public.issue_family_code(p_owner uuid,p_hash text,p_expires timestamptz)
+returns boolean language plpgsql security invoker set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_owner::text,0));
+  if (select count(*) from public.devices where owner_id=p_owner)>=20 then return false; end if;
+  delete from public.pairing_codes where owner_id=p_owner and consumed_at is null;
+  insert into public.pairing_codes(owner_id,code_hash,expires_at) values(p_owner,p_hash,p_expires);
+  delete from public.request_limits where window_start<now()-interval '2 days';
+  delete from public.pairing_codes where expires_at<now()-interval '1 day';
+  return true;
+end $$;
+revoke all on function public.issue_family_code(uuid,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.issue_family_code(uuid,text,timestamptz) to service_role;

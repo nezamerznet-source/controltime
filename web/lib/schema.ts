@@ -25,9 +25,9 @@ export const metadataSchema = z.object({
 }).strict();
 export const syncSchema = z.object({protocol:z.literal(1),metadata:metadataSchema,days:z.array(daySchema).max(7)}).strict();
 export const claimSchema = z.object({code:z.string().regex(/^[A-Z2-9]{10}$/),deviceId:z.uuid(),token:z.string().regex(/^[A-Za-z0-9_-]{43}$/),name:clean(100)}).strict();
-export const credentialsSchema = z.object({email:z.email().max(254),password:z.string().min(8).max(128)}).strict();
+export const credentialsSchema = z.object({login:z.string().trim().toLowerCase().regex(/^[a-zа-яё0-9._-]{3,32}$/),password:z.string().min(8).max(128)}).strict();
 export type Usage = z.infer<typeof usageSchema>;
 export type DaySnapshot = z.infer<typeof daySchema>;
 export type DeviceMetadata = z.infer<typeof metadataSchema>;
 export type Device = {id:string;name:string;created_at:string;last_seen_at:string|null;revoked_at:string|null;metadata:Partial<DeviceMetadata>};
-export type DashboardData = {user:{email:string};devices:Device[];selectedDeviceId:string|null;days:DaySnapshot[];today:string;from:string;to:string};
+export type DashboardData = {user:{login:string};devices:Device[];selectedDeviceId:string|null;days:DaySnapshot[];today:string;from:string;to:string};

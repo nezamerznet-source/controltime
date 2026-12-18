@@ -14,9 +14,10 @@ export async function GET(req:NextRequest){try{
   if(requested&&!selected)throw new ApiError(404,'Компьютер не найден.');
   const today=todayInZone(selected?.metadata.timeZone);
   const to=dayString.parse(req.nextUrl.searchParams.get('to')??today);
-  const from=dayString.parse(req.nextUrl.searchParams.get('from')??shiftDay(to,-6));
+  const period=z.enum(["1","7","30"]).parse(req.nextUrl.searchParams.get("period")??"7");
+  const from=dayString.parse(req.nextUrl.searchParams.get('from')??shiftDay(to,1-Number(period)));
   if(from>to||to>today||dayRange(from,to).length>366)throw new ApiError(400,'Выберите период до года, без будущих дат.');
   let days=[];
   if(selected){const {data,error}=await client.from('daily_snapshots').select('payload').eq('device_id',selected.id).gte('day',from).lte('day',to).order('day');if(error)throw new ApiError(503,'Не удалось загрузить историю.');days=(data??[]).map(d=>d.payload);}
-  return json({user:{email:user.email},devices,selectedDeviceId:selected?.id??null,days,today,from,to});
+  return json({user:{login:user.app_metadata.family_login},devices,selectedDeviceId:selected?.id??null,days,today,from,to});
 }catch(e){return failure(e);}}
