@@ -112,8 +112,6 @@ begin
     where stored.revision < excluded.revision;
     accepted := accepted || jsonb_build_array(jsonb_build_object('day',item->>'day','revision',(item->>'revision')::bigint));
   end loop;
-  delete from public.daily_snapshots where device_id=device.id
-    and day < (now() at time zone (p_metadata->>'timeZone'))::date - least(730,greatest(7,(p_metadata->>'summaryDays')::integer));
   return jsonb_build_object('accepted',accepted);
 end $$;
 
@@ -129,10 +127,9 @@ returns boolean language plpgsql security invoker set search_path = '' as $$
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_owner::text,0));
   if (select count(*) from public.devices where owner_id=p_owner)>=20 then return false; end if;
-  delete from public.pairing_codes where owner_id=p_owner and consumed_at is null;
-  insert into public.pairing_codes(owner_id,code_hash,expires_at) values(p_owner,p_hash,p_expires);
-  delete from public.request_limits where window_start<now()-interval '2 days';
-  delete from public.pairing_codes where expires_at<now()-interval '1 day';
+  insert into public.pairing_codes(owner_id,code_hash,expires_at) values(p_owner,p_hash,p_expires)
+  on conflict (owner_id) where consumed_at is null do update
+    set code_hash=excluded.code_hash,expires_at=excluded.expires_at;
   return true;
 end $$;
 revoke all on function public.issue_family_code(uuid,text,timestamptz) from public,anon,authenticated;

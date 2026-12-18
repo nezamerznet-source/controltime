@@ -28,6 +28,21 @@ Deno.serve(async req => {
       case 'sync_family_device':
       case 'issue_family_code': {
         const {data,error} = await db.rpc(action,args);
+        if (!error && action==='sync_family_device' && args.p_days.length) {
+          // Keep the configured number of calendar days in the computer's time zone.
+          const {data: device} = await db.from('device_secrets').select('device_id')
+            .eq('token_hash',args.p_token_hash).maybeSingle();
+          if (device) {
+            const today = new Intl.DateTimeFormat('sv-SE',{timeZone:args.p_metadata.timeZone}).format(new Date());
+            const cutoff = new Date(Date.parse(today+'T12:00:00Z')-args.p_metadata.summaryDays*86400000);
+            await db.from('daily_snapshots').delete().eq('device_id',device.device_id)
+              .lt('day',cutoff.toISOString().slice(0,10));
+          }
+        }
+        if (!error && action==='issue_family_code') {
+          await db.from('request_limits').delete().lt('window_start',new Date(Date.now()-172800000).toISOString());
+          await db.from('pairing_codes').delete().lt('expires_at',new Date(Date.now()-86400000).toISOString());
+        }
         return reply(data,error?.code || (error?'DB':undefined));
       }
       case 'delete_device': {
